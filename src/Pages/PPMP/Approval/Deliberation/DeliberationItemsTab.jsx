@@ -45,6 +45,7 @@ import {
   VerifiedUser as VerifiedUserIcon,
 } from "@mui/icons-material";
 import PageTitle from "@Components/Common/PageTitle";
+import { formatCompactPeso } from "@Utils/FormatPeso";
 
 const formatCurrency = (val) =>
   new Intl.NumberFormat("en-PH", {
@@ -1160,25 +1161,40 @@ function DeliberationItemsTab({
           >
             FY {year} budget, all offices
           </Typography>
-          <Typography
-            sx={{
-              fontFamily: '"Poppins", sans-serif',
-              fontSize: { xs: "20px", md: "24px" },
-              fontWeight: 600,
-              color: isHospitalOverBudget
-                ? "#b3261e"
-                : totalBudgetCeiling > 0
-                  ? "#15803d"
-                  : "#13222d",
-              lineHeight: 1.3,
-            }}
+          <Tooltip
+            title={
+              totalBudgetCeiling <= 0
+                ? ""
+                : isHospitalOverBudget
+                  ? formatCurrency(hospitalExcess)
+                  : formatCurrency(hospitalRemaining)
+            }
+            arrow
+            placement="top"
+            disabled={totalBudgetCeiling <= 0}
           >
-            {totalBudgetCeiling <= 0
-              ? "Budget not assigned"
-              : isHospitalOverBudget
-                ? `Over by ${formatCurrency(hospitalExcess)}`
-                : `Remaining ${formatCurrency(hospitalRemaining)}`}
-          </Typography>
+            <Typography
+              sx={{
+                fontFamily: '"Poppins", sans-serif',
+                fontSize: { xs: "20px", md: "24px" },
+                fontWeight: 600,
+                color: isHospitalOverBudget
+                  ? "#b3261e"
+                  : totalBudgetCeiling > 0
+                    ? "#15803d"
+                    : "#13222d",
+                lineHeight: 1.3,
+                width: "fit-content",
+                cursor: totalBudgetCeiling > 0 ? "help" : "default",
+              }}
+            >
+              {totalBudgetCeiling <= 0
+                ? "Budget not assigned"
+                : isHospitalOverBudget
+                  ? `Over by ${formatCompactPeso(hospitalExcess)}`
+                  : `Remaining ${formatCompactPeso(hospitalRemaining)}`}
+            </Typography>
+          </Tooltip>
           <Typography
             sx={{
               fontFamily: '"Poppins", sans-serif',
@@ -3019,7 +3035,7 @@ function DeliberationItemsTab({
                             }}
                           >
                             {row.ppmp_type === "dispensed"
-                              ? "Dispensed"
+                              ? "Dispensed "
                               : "Not dispensed"}
                           </Box>
 

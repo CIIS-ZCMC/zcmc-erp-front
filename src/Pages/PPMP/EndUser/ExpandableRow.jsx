@@ -135,23 +135,28 @@ const ExpandableRowComponent = ({
     setActivity(null);
   };
 
-  const handleDeleteActivity = (id, actID) => {
-    if (linkedActivities.length <= 1) {
-      setAlertDialog({
-        status: "danger",
-        title: "Cannot remove the last remaining activity.",
-        isGlobal: false,
-        description: "PPMP Item must have at least one activity.",
-      });
-      return;
-    }
+  const handleDeleteActivity = React.useCallback(
+    (id, actID) => {
+      if (isLocked) return;
 
-    setLinkedActivities((prev) =>
-      prev.filter((act) => act.activity_id !== actID),
-    );
+      if (linkedActivities.length <= 1) {
+        setAlertDialog({
+          status: "danger",
+          title: "Cannot remove the last remaining activity.",
+          isGlobal: false,
+          description: "PPMP Item must have at least one activity.",
+        });
+        return;
+      }
 
-    showSnack(200, "Activity removed.");
-  };
+      setLinkedActivities((prev) =>
+        prev.filter((act) => act.activity_id !== actID),
+      );
+
+      showSnack(200, "Activity removed.");
+    },
+    [isLocked, linkedActivities.length, setAlertDialog, showSnack],
+  );
 
   const handleQuantityChange = (actId, value) => {
     const qty = Number(value) || 0;
@@ -226,6 +231,7 @@ const ExpandableRowComponent = ({
                   icon={<CancelOutlined sx={{ fontSize: 15 }} />}
                   onClick={() => handleDeleteActivity(row.id, act.activity_id)}
                   size={"xs"}
+                  disabled={isLocked}
                 />
               )}
             </Stack>
@@ -234,7 +240,7 @@ const ExpandableRowComponent = ({
       ) : (
         <Typography level="body-md">No activities found.</Typography>
       ),
-    [linkedActivities, editing, row],
+    [linkedActivities, editing, row, isLocked, handleDeleteActivity],
   );
 
   const tabs = [
@@ -550,6 +556,7 @@ const ExpandableRowComponent = ({
                     onChange={setScheduleData}
                     handleEditToggle={handleEditToggle}
                     row={row}
+                    targetQuantity={totalQuantity}
                   />
                 </BoxComponent>
               </Grid>
@@ -567,7 +574,8 @@ export const ExpandableRow = React.memo(
   (prev, next) =>
     prev.row === next.row &&
     prev.open === next.open &&
-    prev.editing === next.editing,
+    prev.editing === next.editing &&
+    prev.isLocked === next.isLocked,
 );
 
 ExpandableRow.propTypes = {

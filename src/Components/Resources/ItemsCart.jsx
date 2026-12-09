@@ -85,8 +85,13 @@ const ItemsCart = ({
             setValue={(val) => {
               if (!val) return;
 
-              const alreadySelected = item.activities?.some(
-                (a) => a.id === val.activity_id,
+              const selectedId = val.activity_id ?? val.id;
+              const selectedName = val.activity_name ?? val.name;
+
+              const alreadySelected = item.activities?.some((a) =>
+                a.id != null && selectedId != null
+                  ? String(a.id) === String(selectedId)
+                  : a.name === selectedName,
               );
 
               if (alreadySelected) {
@@ -96,8 +101,8 @@ const ItemsCart = ({
               }
 
               addActivityToItem(item.id, {
-                id: val.activity_id,
-                name: val.activity_name,
+                id: selectedId,
+                name: selectedName,
               });
             }}
           />
@@ -117,12 +122,15 @@ const ItemsCart = ({
         >
           {item.activities.map((act, idx) => (
             <Chip
+              key={act.id ?? `${act.name}-${idx}`}
               size="sm"
               color="primary"
               sx={{ overflow: "hidden" }}
               endDecorator={
                 <ChipDelete
-                  onDelete={() => removeActivityFromItem(item.id, act.id)}
+                  onDelete={() =>
+                    removeActivityFromItem(item.id, act.id, act.name)
+                  }
                 />
               }
             >

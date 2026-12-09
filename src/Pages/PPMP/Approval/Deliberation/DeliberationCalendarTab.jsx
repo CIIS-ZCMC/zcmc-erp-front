@@ -31,6 +31,7 @@ import {
 } from "@mui/icons-material";
 import moment from "moment";
 import PageTitle from "@Components/Common/PageTitle";
+import { formatCompactPeso } from "@Utils/FormatPeso";
 
 const formatCurrency = (val) =>
   new Intl.NumberFormat("en-PH", {
@@ -466,25 +467,40 @@ function DeliberationCalendarTab({
           >
             FY {year} budget, all offices
           </Typography>
-          <Typography
-            sx={{
-              fontFamily: '"Poppins", sans-serif',
-              fontSize: { xs: "22px", xl: "28px" },
-              fontWeight: 600,
-              color: isOverBudget
-                ? "#b3261e"
-                : totalBudgetCeiling > 0
-                  ? "#15803d"
-                  : "#13222d",
-              lineHeight: 1.4,
-            }}
+          <Tooltip
+            title={
+              totalBudgetCeiling <= 0
+                ? ""
+                : isOverBudget
+                  ? formatCurrency(excessAmount)
+                  : formatCurrency(remainingBudget)
+            }
+            arrow
+            placement="top"
+            disabled={totalBudgetCeiling <= 0}
           >
-            {totalBudgetCeiling <= 0
-              ? "Budget not set"
-              : isOverBudget
-                ? `Over by ${formatCurrency(excessAmount)}`
-                : `Remaining ${formatCurrency(remainingBudget)}`}
-          </Typography>
+            <Typography
+              sx={{
+                fontFamily: '"Poppins", sans-serif',
+                fontSize: { xs: "22px", xl: "28px" },
+                fontWeight: 600,
+                color: isOverBudget
+                  ? "#b3261e"
+                  : totalBudgetCeiling > 0
+                    ? "#15803d"
+                    : "#13222d",
+                lineHeight: 1.4,
+                width: "fit-content",
+                cursor: totalBudgetCeiling > 0 ? "help" : "default",
+              }}
+            >
+              {totalBudgetCeiling <= 0
+                ? "Budget not set"
+                : isOverBudget
+                  ? `Over by ${formatCompactPeso(excessAmount)}`
+                  : `Remaining ${formatCompactPeso(remainingBudget)}`}
+            </Typography>
+          </Tooltip>
           <Typography
             sx={{
               fontFamily: '"Poppins", sans-serif',

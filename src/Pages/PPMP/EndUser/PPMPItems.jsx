@@ -14,6 +14,7 @@ import { usePPMPActions, usePPMPState } from "../../../Hooks/PPMP/PPMPHook";
 import useModalHook from "../../../Hooks/ModalHook";
 import userErrorInputHook from "../../../Hooks/ErrorInputHook";
 import AlertDialogComponent from "../../../Components/Common/Dialog/AlertDialogComponent";
+import ConfirmationModalComponent from "../../../Components/Common/Dialog/ConfirmationModalComponent";
 import { InfoIcon, PlusIcon } from "lucide-react";
 import { useAuth } from "../../../Store/AuthStore";
 import { useRowEditingLock } from "../../../Hooks/Socket/useRowEditingLock";
@@ -62,7 +63,13 @@ function PPMPItems(props) {
   } = usePPMPActions();
   const { fiscalYear } = useAOPStore();
   const { dispensingCategories, getDispensingCategories } = useItemsHook();
-  const { setAlertDialog } = useModalHook();
+  const {
+    confirmationModalState,
+    setAlertDialog,
+    closeAlertDialog,
+    setConfirmationModal,
+    closeConfirmation,
+  } = useModalHook();
   const { getPPMPComments } = usePPMPCommentsActions();
   const { ppmpComments, isLoading } = usePPMPComments();
   const { showSnack } = useSnackbarHook();
@@ -81,6 +88,8 @@ function PPMPItems(props) {
   const [selectedRow, setSelectedRow] = useState({});
   const [localRows, setLocalRows] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const editingRowsRef = useRef({});
 
   useEffect(() => {
@@ -201,8 +210,66 @@ function PPMPItems(props) {
     }
   };
 
-  const handleDeleteItem = (id) => {
-    removeItem(id, (status, message) => showSnack(status, message));
+  const handleDeleteItem = useCallback(
+    (rowId) => {
+      const lockedByOther =
+        lockedRows[rowId] && lockedRows[rowId].editorId !== id;
+      if (lockedByOther || isLocked) return;
+
+      if (!editingRowsRef.current[rowId]) {
+        startEditLock(rowId);
+      }
+      setDeleteTargetId(rowId);
+      setConfirmationModal({
+        status: "warning",
+        title: "Remove PPMP item?",
+        description:
+          "This item and its linked schedule and resources will be removed from your PPMP.",
+      });
+    },
+    [lockedRows, id, isLocked, startEditLock, setConfirmationModal],
+  );
+
+  useEffect(() => {
+    if (!confirmationModalState?.isOpen && deleteTargetId !== null && !isDeleting) {
+      if (!editingRowsRef.current[deleteTargetId]) {
+        stopEditLock(deleteTargetId);
+      }
+      setDeleteTargetId(null);
+    }
+  }, [confirmationModalState?.isOpen, deleteTargetId, isDeleting, stopEditLock]);
+
+  const handleCancelDelete = () => {
+    if (deleteTargetId && !editingRowsRef.current[deleteTargetId]) {
+      stopEditLock(deleteTargetId);
+    }
+    setDeleteTargetId(null);
+    closeConfirmation();
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTargetId) return;
+
+    const targetId = deleteTargetId;
+    setIsDeleting(true);
+
+    removeItem(targetId, (resStatus, message) => {
+      setIsDeleting(false);
+      if (resStatus >= 200 && resStatus < 300) {
+        setEditingRows((prev) => {
+          if (!prev[targetId]) return prev;
+          const next = { ...prev };
+          delete next[targetId];
+          return next;
+        });
+        stopEditLock(targetId);
+      } else if (!editingRowsRef.current[targetId]) {
+        stopEditLock(targetId);
+      }
+      setDeleteTargetId(null);
+      closeConfirmation();
+      showSnack(resStatus, message);
+    });
   };
 
   const handleComments = useCallback((row) => {
@@ -394,7 +461,17 @@ function PPMPItems(props) {
         }}
       />
 
-      <AlertDialogComponent leftButtonAction={() => handleClose()} />
+      <AlertDialogComponent leftButtonAction={closeAlertDialog} />
+      {deleteTargetId !== null && (
+        <ConfirmationModalComponent
+          btnColor="danger"
+          leftButtonLabel="Cancel"
+          leftButtonAction={handleCancelDelete}
+          rightButtonLabel="Delete"
+          rightButtonAction={handleConfirmDelete}
+          isLoading={isDeleting}
+        />
+      )}
       <DrawerComponent
         open={openDrawer}
         setOpen={setOpenDrawer}
