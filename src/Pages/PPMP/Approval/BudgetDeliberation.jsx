@@ -31,12 +31,16 @@ function BudgetDeliberation() {
     areas,
     libraries,
     sessions,
+    sessionHistory,
+    areaAop,
     items,
     itemsSummary,
     itemsPagination,
     history,
     areaRepresentatives,
     undoStack,
+    isLoadingSessionHistory,
+    isLoadingAreaAop,
     isLoadingItems,
     isLoadingHistory,
     isSubmitting,
@@ -49,12 +53,20 @@ function BudgetDeliberation() {
     updateRolePermissions,
     finalizeYear,
     fetchSessions,
+    fetchSessionHistory,
     storeSession,
     updateSession,
     destroySession,
     fetchAreaRepresentatives,
     confirmMcc,
     confirmEndUser,
+    returnApplication,
+    fetchAreaAop,
+    updateAopObjective,
+    updateAopActivity,
+    storeAopResource,
+    updateAopResource,
+    destroyAopResource,
     fetchItems,
     updateItem,
     deleteItem,
@@ -288,6 +300,23 @@ function BudgetDeliberation() {
     });
   };
 
+  const handleReturnApplication = (aopApplicationId, form, onSuccess) => {
+    returnApplication(aopApplicationId, form, (status, message) => {
+      if (status === 200) {
+        showSnack(200, message);
+        onSuccess && onSuccess();
+        setDisplayMode(false);
+        setActiveView("overview");
+      } else {
+        setAlertDialog({
+          status: "error",
+          title: "Return Application Failed",
+          description: message,
+        });
+      }
+    });
+  };
+
   const currentYear = new Date().getFullYear();
   const yearOptions = [
     currentYear - 1,
@@ -307,6 +336,9 @@ function BudgetDeliberation() {
           metrics={metrics}
           areas={areas}
           sessions={sessions}
+          sessionHistory={sessionHistory}
+          isLoadingSessionHistory={isLoadingSessionHistory}
+          onFetchSessionHistory={fetchSessionHistory}
           userCapabilities={userCapabilities}
           isSubmitting={isSubmitting}
           onOpenBudgetModal={handleOpenBudgetModal}
@@ -360,6 +392,15 @@ function BudgetDeliberation() {
             onFetchRepresentatives={fetchAreaRepresentatives}
             onConfirmMcc={handleConfirmMcc}
             onConfirmEndUser={handleConfirmEndUser}
+            onReturnApplication={handleReturnApplication}
+            areaAop={areaAop}
+            isLoadingAreaAop={isLoadingAreaAop}
+            onFetchAreaAop={fetchAreaAop}
+            onUpdateAopObjective={updateAopObjective}
+            onUpdateAopActivity={updateAopActivity}
+            onStoreAopResource={storeAopResource}
+            onUpdateAopResource={updateAopResource}
+            onDestroyAopResource={destroyAopResource}
           />
         </Box>
       )}

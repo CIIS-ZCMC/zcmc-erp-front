@@ -126,6 +126,8 @@ const useDeliberationStore = create((set, get) => ({
     source_of_funds: [],
   },
   sessions: [],
+  sessionHistory: [],
+  areaAop: null,
   items: [],
   itemsSummary: {
     total_items: 0,
@@ -156,6 +158,9 @@ const useDeliberationStore = create((set, get) => ({
   undoStack: [], // Stack of history IDs from this session for quick Undo
 
   isLoadingOverview: false,
+  isLoadingSessions: false,
+  isLoadingSessionHistory: false,
+  isLoadingAreaAop: false,
   isLoadingItems: false,
   isLoadingHistory: false,
   isSubmitting: false,
@@ -254,14 +259,38 @@ const useDeliberationStore = create((set, get) => ({
     },
 
     fetchSessions: (params, callback) => {
+      set({ isLoadingSessions: true });
       read({
         url: "deliberation/sessions",
         params: { year: get().year, ...params },
         success: (res) => {
-          set({ sessions: res?.data?.data ?? [] });
+          set({
+            sessions: res?.data?.data ?? [],
+            isLoadingSessions: false,
+          });
           callback && callback(200, res?.data?.message);
         },
         failed: (status, message) => {
+          set({ isLoadingSessions: false });
+          callback && callback(status || 500, message);
+        },
+      });
+    },
+
+    fetchSessionHistory: (params, callback) => {
+      set({ isLoadingSessionHistory: true });
+      read({
+        url: "deliberation/sessions/history",
+        params: { year: get().year, ...params },
+        success: (res) => {
+          set({
+            sessionHistory: res?.data?.data ?? [],
+            isLoadingSessionHistory: false,
+          });
+          callback && callback(200, res?.data?.message, res?.data?.data ?? []);
+        },
+        failed: (status, message) => {
+          set({ isLoadingSessionHistory: false });
           callback && callback(status || 500, message);
         },
       });
@@ -351,11 +380,12 @@ const useDeliberationStore = create((set, get) => ({
         success: (res) => {
           set({ isSubmitting: false });
           get().actions.fetchOverview(get().year);
+          get().actions.fetchSessions({ year: get().year });
           callback && callback(200, res?.data?.message, res?.data?.data);
         },
-        failed: (status, message) => {
+        failed: (status, message, errors) => {
           set({ isSubmitting: false });
-          callback && callback(status || 403, message);
+          callback && callback(status || 403, message, errors);
         },
       });
     },
@@ -368,11 +398,150 @@ const useDeliberationStore = create((set, get) => ({
         success: (res) => {
           set({ isSubmitting: false });
           get().actions.fetchOverview(get().year);
+          get().actions.fetchSessions({ year: get().year });
           callback && callback(200, res?.data?.message, res?.data?.data);
         },
         failed: (status, message) => {
           set({ isSubmitting: false });
           callback && callback(status || 403, message);
+        },
+      });
+    },
+
+    returnApplication: (aopApplicationId, form, callback) => {
+      set({ isSubmitting: true });
+      post({
+        url: `deliberation/areas/${aopApplicationId}/return`,
+        form,
+        success: (res) => {
+          set({ isSubmitting: false });
+          get().actions.fetchOverview(get().year);
+          get().actions.fetchSessions({ year: get().year });
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isSubmitting: false });
+          callback && callback(status || 400, message);
+        },
+      });
+    },
+
+    fetchAreaAop: (aopApplicationId, callback) => {
+      if (!aopApplicationId) {
+        set({ areaAop: null });
+        return;
+      }
+      set({ isLoadingAreaAop: true });
+      read({
+        url: `deliberation/areas/${aopApplicationId}/aop`,
+        success: (res) => {
+          set({
+            areaAop: res?.data?.data ?? null,
+            isLoadingAreaAop: false,
+          });
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isLoadingAreaAop: false });
+          callback && callback(status || 500, message);
+        },
+      });
+    },
+
+    updateAopObjective: (objectiveId, form, callback) => {
+      set({ isSubmitting: true });
+      update({
+        url: `deliberation/aop/objectives/${objectiveId}`,
+        form,
+        success: (res) => {
+          set({
+            areaAop: res?.data?.data ?? get().areaAop,
+            isSubmitting: false,
+          });
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isSubmitting: false });
+          callback && callback(status || 400, message);
+        },
+      });
+    },
+
+    updateAopActivity: (activityId, form, callback) => {
+      set({ isSubmitting: true });
+      update({
+        url: `deliberation/aop/activities/${activityId}`,
+        form,
+        success: (res) => {
+          set({
+            areaAop: res?.data?.data ?? get().areaAop,
+            isSubmitting: false,
+          });
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isSubmitting: false });
+          callback && callback(status || 400, message);
+        },
+      });
+    },
+
+    storeAopResource: (activityId, form, callback) => {
+      set({ isSubmitting: true });
+      post({
+        url: `deliberation/aop/activities/${activityId}/resources`,
+        form,
+        success: (res) => {
+          set({
+            areaAop: res?.data?.data ?? get().areaAop,
+            isSubmitting: false,
+          });
+          get().actions.fetchOverview(get().year);
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isSubmitting: false });
+          callback && callback(status || 400, message);
+        },
+      });
+    },
+
+    updateAopResource: (resourceId, form, callback) => {
+      set({ isSubmitting: true });
+      update({
+        url: `deliberation/aop/resources/${resourceId}`,
+        form,
+        success: (res) => {
+          set({
+            areaAop: res?.data?.data ?? get().areaAop,
+            isSubmitting: false,
+          });
+          get().actions.fetchOverview(get().year);
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isSubmitting: false });
+          callback && callback(status || 400, message);
+        },
+      });
+    },
+
+    destroyAopResource: (resourceId, form, callback) => {
+      set({ isSubmitting: true });
+      remove({
+        url: `deliberation/aop/resources/${resourceId}`,
+        form,
+        success: (res) => {
+          set({
+            areaAop: res?.data?.data ?? get().areaAop,
+            isSubmitting: false,
+          });
+          get().actions.fetchOverview(get().year);
+          callback && callback(200, res?.data?.message, res?.data?.data);
+        },
+        failed: (status, message) => {
+          set({ isSubmitting: false });
+          callback && callback(status || 400, message);
         },
       });
     },
@@ -568,6 +737,8 @@ export const useDeliberation = () => {
   const areas = useDeliberationStore((s) => s.areas);
   const libraries = useDeliberationStore((s) => s.libraries);
   const sessions = useDeliberationStore((s) => s.sessions);
+  const sessionHistory = useDeliberationStore((s) => s.sessionHistory);
+  const areaAop = useDeliberationStore((s) => s.areaAop);
   const items = useDeliberationStore((s) => s.items);
   const itemsSummary = useDeliberationStore((s) => s.itemsSummary);
   const itemsPagination = useDeliberationStore((s) => s.itemsPagination);
@@ -578,6 +749,10 @@ export const useDeliberation = () => {
   );
   const undoStack = useDeliberationStore((s) => s.undoStack);
   const isLoadingOverview = useDeliberationStore((s) => s.isLoadingOverview);
+  const isLoadingSessionHistory = useDeliberationStore(
+    (s) => s.isLoadingSessionHistory,
+  );
+  const isLoadingAreaAop = useDeliberationStore((s) => s.isLoadingAreaAop);
   const isLoadingItems = useDeliberationStore((s) => s.isLoadingItems);
   const isLoadingHistory = useDeliberationStore((s) => s.isLoadingHistory);
   const isSubmitting = useDeliberationStore((s) => s.isSubmitting);
@@ -590,6 +765,8 @@ export const useDeliberation = () => {
     areas,
     libraries,
     sessions,
+    sessionHistory,
+    areaAop,
     items,
     itemsSummary,
     itemsPagination,
@@ -598,6 +775,8 @@ export const useDeliberation = () => {
     areaRepresentatives,
     undoStack,
     isLoadingOverview,
+    isLoadingSessionHistory,
+    isLoadingAreaAop,
     isLoadingItems,
     isLoadingHistory,
     isSubmitting,

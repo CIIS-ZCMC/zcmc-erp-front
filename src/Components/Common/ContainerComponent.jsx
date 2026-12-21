@@ -23,6 +23,9 @@ const CustomSheet = styled(Sheet)(({ theme, noboxshadow }) => ({
   border: noboxshadow ? `1px solid ${theme.palette.neutral[200]}` : "none",
   boxShadow: noboxshadow ? "none" : theme.shadow.md,
   position: "static",
+  width: "100%",
+  maxWidth: "100%",
+  boxSizing: "border-box",
 }));
 
 function ContainerComponent({

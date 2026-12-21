@@ -1,5 +1,7 @@
 import React, { Fragment, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../Store/AuthStore";
+import { isBudgetOfficerUser } from "../../../../Utils/BudgetOfficerCheck";
 import { approvalActions } from "../../../../Data/constants";
 import { handleChangeInput } from "../../../../Utils/HandleInput";
 import { Box, Divider, Stack, Typography } from "@mui/joy";
@@ -27,11 +29,14 @@ const ProcessAOPContent = ({
   fullWidth = true,
 }) => {
   // HOOKS
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const apiPermissions = useAOPPermissions();
 
   const isDivisionChief = apiPermissions?.is_division_chief;
   const isPlanningOfficer = apiPermissions?.is_planning;
-  const isBudgetOfficer = apiPermissions?.is_budget_officer;
+  const isBudgetOfficer =
+    Boolean(apiPermissions?.is_budget_officer) || isBudgetOfficerUser(user);
   const isMCCOfficer = apiPermissions?.is_mcc;
   const canProcess = apiPermissions?.can_approve;
 
@@ -125,6 +130,17 @@ const ProcessAOPContent = ({
   useEffect(() => {
     setDisabledProcessRequest(!canProcess);
   }, [canProcess]);
+
+  if (isBudgetOfficer) {
+    return (
+      <ButtonComponent
+        label="Go to Budget Deliberation"
+        onClick={() => navigate("/budget-deliberation")}
+        fullWidth={fullWidth}
+        sx={buttonSx}
+      />
+    );
+  }
 
   return (
     <Fragment>

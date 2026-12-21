@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   Divider,
   FormControl,
   FormLabel,
@@ -26,6 +27,7 @@ import {
   ChevronRight as ChevronRightIcon,
   EditCalendar as EditCalendarIcon,
   EventBusy as CancelIcon,
+  History as HistoryIcon,
   NotificationsActive as CallBackIcon,
   Settings as SettingsIcon,
 } from "@mui/icons-material";
@@ -63,6 +65,9 @@ function DeliberationCalendarTab({
   metrics = {},
   areas = [],
   sessions = [],
+  sessionHistory = [],
+  isLoadingSessionHistory = false,
+  onFetchSessionHistory,
   userCapabilities = {},
   isSubmitting = false,
   onOpenBudgetModal,
@@ -78,6 +83,10 @@ function DeliberationCalendarTab({
     moment().format("YYYY-MM-DD"),
   );
   const [permissionsOpen, setPermissionsOpen] = useState(false);
+
+  // Scheduling History Modal State
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [historyFilterAopId, setHistoryFilterAopId] = useState("all");
 
   // Schedule / Edit Session Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -142,13 +151,34 @@ function DeliberationCalendarTab({
     );
   }, [sessionsByDate, selectedDateStr]);
 
-  const unscheduledAreas = useMemo(
-    () => areas.filter((a) => !a.session),
+  const schedulableAreas = useMemo(
+    () => areas.filter((a) => !a.session?.is_fully_confirmed),
     [areas],
   );
 
+  const unscheduledAreas = useMemo(
+    () => schedulableAreas.filter((a) => !a.session),
+    [schedulableAreas],
+  );
+
+  const selectedAreaForForm = useMemo(
+    () => areas.find((a) => a.aop_application_id === formAopId) || null,
+    [areas, formAopId],
+  );
+
+  const openHistoryModal = (aopId = "all") => {
+    setHistoryFilterAopId(aopId);
+    setHistoryModalOpen(true);
+    onFetchSessionHistory &&
+      onFetchSessionHistory({
+        year,
+        ...(aopId !== "all" ? { aop_application_id: aopId } : {}),
+      });
+  };
+
   const openScheduleModalForArea = (area) => {
     const existing = area?.session || null;
+    if (existing?.is_fully_confirmed) return;
     setEditingSession(existing);
     setFormAopId(area?.aop_application_id ?? null);
     setFormDate(
@@ -165,7 +195,7 @@ function DeliberationCalendarTab({
     setEditingSession(null);
     setFormAopId(
       unscheduledAreas[0]?.aop_application_id ??
-        areas[0]?.aop_application_id ??
+        schedulableAreas[0]?.aop_application_id ??
         null,
     );
     setFormDate(dateStr);
@@ -285,6 +315,29 @@ function DeliberationCalendarTab({
             </Option>
           ))}
         </Select>
+
+        <Button
+          variant="outlined"
+          startDecorator={<HistoryIcon />}
+          onClick={() => openHistoryModal("all")}
+          sx={{
+            height: "40px",
+            px: 2,
+            borderRadius: "8px",
+            borderColor: "#b8c3cc",
+            backgroundColor: "white",
+            color: "#13222d",
+            fontFamily: '"Poppins", sans-serif',
+            fontSize: "14px",
+            fontWeight: 500,
+            "&:hover": {
+              backgroundColor: "#f8fafc",
+              borderColor: "#0b3a57",
+            },
+          }}
+        >
+          Scheduling History
+        </Button>
 
         {userCapabilities.can_set_budget && (
           <Button
@@ -584,8 +637,10 @@ function DeliberationCalendarTab({
         sx={{
           display: "flex",
           flexDirection: { xs: "column", lg: "row" },
-          gap: 2.5,
+          gap: 2,
           alignItems: "flex-start",
+          width: "100%",
+          boxSizing: "border-box",
         }}
       >
         {/* LEFT: OFFICES TABLE SECTION */}
@@ -595,6 +650,7 @@ function DeliberationCalendarTab({
             flex: 1,
             minWidth: 0,
             width: "100%",
+            boxSizing: "border-box",
             backgroundColor: "white",
             borderColor: "#dde3e8",
             borderRadius: "10px",
@@ -637,11 +693,13 @@ function DeliberationCalendarTab({
             </Chip>
           </Stack>
 
-          <Box sx={{ overflowX: "auto" }}>
+          <Box sx={{ overflowX: "auto", width: "100%" }}>
             <Table
               sx={{
-                "--TableCell-paddingX": "14px",
-                "--TableCell-paddingY": "16px",
+                tableLayout: "auto",
+                width: "100%",
+                "--TableCell-paddingX": "12px",
+                "--TableCell-paddingY": "14px",
                 "& thead th": {
                   backgroundColor: "white",
                   borderBottom: "1px solid #dde3e8",
@@ -649,21 +707,23 @@ function DeliberationCalendarTab({
                   fontSize: "13px",
                   fontWeight: 500,
                   color: "#4f5e6b",
+                  whiteSpace: "nowrap",
                 },
                 "& tbody td": {
                   borderBottom: "1px solid #dde3e8",
                   fontFamily: '"Poppins", sans-serif',
+                  verticalAlign: "middle",
                 },
               }}
             >
               <thead>
                 <tr>
-                  <th style={{ width: "28%", paddingLeft: "24px" }}>Office</th>
-                  <th style={{ width: "14%", textAlign: "right" }}>Proposed</th>
-                  <th style={{ width: "14%", textAlign: "right" }}>Deliberated</th>
-                  <th style={{ width: "14%" }}>Session</th>
-                  <th style={{ width: "16%" }}>Confirmations</th>
-                  <th style={{ width: "14%", paddingRight: "24px" }} />
+                  <th style={{ minWidth: "160px", paddingLeft: "20px" }}>Office</th>
+                  <th style={{ minWidth: "110px", textAlign: "right" }}>Proposed</th>
+                  <th style={{ minWidth: "110px", textAlign: "right" }}>Deliberated</th>
+                  <th style={{ minWidth: "125px" }}>Session</th>
+                  <th style={{ minWidth: "175px" }}>Confirmations</th>
+                  <th style={{ minWidth: "195px", paddingRight: "20px", textAlign: "right" }} />
                 </tr>
               </thead>
               <tbody>
@@ -692,7 +752,7 @@ function DeliberationCalendarTab({
 
                     return (
                       <tr key={area.aop_application_id}>
-                        <td style={{ paddingLeft: "24px" }}>
+                        <td style={{ paddingLeft: "20px" }}>
                           <Typography
                             sx={{
                               fontFamily: '"Poppins", sans-serif',
@@ -712,6 +772,26 @@ function DeliberationCalendarTab({
                           >
                             {area.area_name}
                           </Typography>
+                          {area.approval_stage_label && (
+                            <Chip
+                              size="sm"
+                              variant="soft"
+                              color={
+                                area.approval_stage === "approved"
+                                  ? "success"
+                                  : area.approval_stage === "forwarded_to_mcc"
+                                    ? "primary"
+                                    : "warning"
+                              }
+                              sx={{
+                                mt: 0.5,
+                                fontSize: "11px",
+                                fontWeight: 600,
+                              }}
+                            >
+                              {area.approval_stage_label}
+                            </Chip>
+                          )}
                         </td>
 
                         <td style={{ textAlign: "right" }}>
@@ -791,11 +871,11 @@ function DeliberationCalendarTab({
 
                         <td>
                           {session ? (
-                            <Box>
+                            <Box sx={{ whiteSpace: "nowrap" }}>
                               <Typography
                                 sx={{
                                   fontFamily: '"Poppins", sans-serif',
-                                  fontSize: "14px",
+                                  fontSize: "13px",
                                   color: budgetOfficerDone ? "#15803d" : "#4f5e6b",
                                   fontWeight: budgetOfficerDone ? 600 : 400,
                                 }}
@@ -806,7 +886,7 @@ function DeliberationCalendarTab({
                               <Typography
                                 sx={{
                                   fontFamily: '"Poppins", sans-serif',
-                                  fontSize: "14px",
+                                  fontSize: "13px",
                                   color: repDone ? "#15803d" : "#4f5e6b",
                                   fontWeight: repDone ? 600 : 400,
                                 }}
@@ -819,7 +899,7 @@ function DeliberationCalendarTab({
                             <Typography
                               sx={{
                                 fontFamily: '"Poppins", sans-serif',
-                                fontSize: "14px",
+                                fontSize: "13px",
                                 color: "#4f5e6b",
                               }}
                             >
@@ -828,30 +908,32 @@ function DeliberationCalendarTab({
                           )}
                         </td>
 
-                        <td style={{ textAlign: "right", paddingRight: "24px" }}>
+                        <td style={{ textAlign: "right", paddingRight: "20px", whiteSpace: "nowrap" }}>
                           <Stack
                             direction="row"
-                            spacing={0.75}
+                            spacing={0.5}
                             justifyContent="flex-end"
                             alignItems="center"
+                            flexWrap="nowrap"
                           >
                             {session ? (
                               <>
                                 <Button
                                   variant="solid"
+                                  size="sm"
                                   onClick={() =>
                                     onOpenAreaDeliberation(
                                       area.aop_application_id,
                                     )
                                   }
                                   sx={{
-                                    height: "42px",
-                                    px: 2.25,
+                                    height: "36px",
+                                    px: 1.75,
                                     borderRadius: "8px",
                                     backgroundColor: "#0b3a57",
                                     color: "white",
                                     fontFamily: '"Poppins", sans-serif',
-                                    fontSize: "14px",
+                                    fontSize: "13px",
                                     fontWeight: 500,
                                     whiteSpace: "nowrap",
                                     "&:hover": { backgroundColor: "#092e45" },
@@ -860,17 +942,38 @@ function DeliberationCalendarTab({
                                   Open session
                                 </Button>
                                 {userCapabilities.can_schedule && (
-                                  <Tooltip title="Reschedule / edit session">
-                                    <IconButton
-                                      size="sm"
-                                      variant="plain"
-                                      onClick={() => openScheduleModalForArea(area)}
-                                      sx={{ color: "#4f5e6b" }}
-                                    >
-                                      <EditCalendarIcon fontSize="small" />
-                                    </IconButton>
+                                  <Tooltip
+                                    title={
+                                      session.is_fully_confirmed
+                                        ? "Already deliberated — cannot reschedule"
+                                        : "Reschedule / edit session"
+                                    }
+                                  >
+                                    <span>
+                                      <IconButton
+                                        size="sm"
+                                        variant="plain"
+                                        disabled={Boolean(session.is_fully_confirmed)}
+                                        onClick={() => openScheduleModalForArea(area)}
+                                        sx={{ color: "#4f5e6b" }}
+                                      >
+                                        <EditCalendarIcon fontSize="small" />
+                                      </IconButton>
+                                    </span>
                                   </Tooltip>
                                 )}
+                                <Tooltip title="View scheduling history for this office">
+                                  <IconButton
+                                    size="sm"
+                                    variant="plain"
+                                    onClick={() =>
+                                      openHistoryModal(area.aop_application_id)
+                                    }
+                                    sx={{ color: "#4f5e6b" }}
+                                  >
+                                    <HistoryIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
                                 {userCapabilities.can_schedule &&
                                   session.is_fully_confirmed && (
                                     <Tooltip title="Call back office for adjustment">
@@ -947,7 +1050,8 @@ function DeliberationCalendarTab({
         <Sheet
           variant="outlined"
           sx={{
-            width: { xs: "100%", lg: "380px", xl: "440px" },
+            width: { xs: "100%", lg: "340px", xl: "420px" },
+            boxSizing: "border-box",
             flexShrink: 0,
             backgroundColor: "white",
             borderColor: "#dde3e8",
@@ -1198,7 +1302,7 @@ function DeliberationCalendarTab({
             <Button
               variant="outlined"
               fullWidth
-              disabled={!userCapabilities.can_schedule || areas.length === 0}
+              disabled={!userCapabilities.can_schedule || schedulableAreas.length === 0}
               onClick={() => openScheduleModalForDate(selectedDateStr)}
               sx={{
                 height: "44px",
@@ -1215,7 +1319,9 @@ function DeliberationCalendarTab({
                 },
               }}
             >
-              Schedule an office on this day
+              {schedulableAreas.length === 0 && areas.length > 0
+                ? "All offices already deliberated"
+                : "Schedule an office on this day"}
             </Button>
           </Box>
         </Sheet>
@@ -1242,16 +1348,29 @@ function DeliberationCalendarTab({
                 disabled={Boolean(editingSession)}
                 value={formAopId}
                 onChange={(e, val) => setFormAopId(val)}
+                placeholder="Select a non-deliberated office..."
               >
-                {areas.map((a) => (
+                {(editingSession ? areas : schedulableAreas).map((a) => (
                   <Option
                     key={a.aop_application_id}
                     value={a.aop_application_id}
                   >
                     {a.area_code} — {a.area_name}
+                    {a.session && !editingSession
+                      ? ` (Scheduled ${a.session.scheduled_date} • Reschedule)`
+                      : ""}
                   </Option>
                 ))}
               </Select>
+              {!editingSession && selectedAreaForForm?.session && (
+                <Typography level="body-xs" color="warning" mt={0.5} fontWeight={600}>
+                  Currently scheduled on{" "}
+                  {selectedAreaForForm.session.scheduled_date} (
+                  {selectedAreaForForm.session.start_time} -{" "}
+                  {selectedAreaForForm.session.end_time}). Saving will
+                  reschedule it and log this change to Scheduling History.
+                </Typography>
+              )}
             </FormControl>
 
             <FormControl required>
@@ -1324,10 +1443,188 @@ function DeliberationCalendarTab({
                 onClick={handleSaveSession}
                 sx={{ backgroundColor: "#0b3a57" }}
               >
-                {editingSession ? "Save Schedule" : "Schedule & Notify"}
+                {editingSession || selectedAreaForForm?.session
+                  ? "Save & Reschedule"
+                  : "Schedule & Notify"}
               </Button>
             </Stack>
           </Stack>
+        </ModalDialog>
+      </Modal>
+
+      {/* SCHEDULING HISTORY MODAL */}
+      <Modal open={historyModalOpen} onClose={() => setHistoryModalOpen(false)}>
+        <ModalDialog
+          sx={{
+            maxWidth: 820,
+            width: "96vw",
+            maxHeight: "85vh",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            borderRadius: "12px",
+          }}
+        >
+          <ModalClose />
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            pr={4}
+            mb={1}
+          >
+            <Box>
+              <Typography level="title-lg" fontWeight={700}>
+                Scheduling & Session History (FY {year})
+              </Typography>
+              <Typography level="body-xs" textColor="neutral.500">
+                Complete audit trail of scheduling, rescheduling, session
+                confirmations, approvals, and returns.
+              </Typography>
+            </Box>
+            <Select
+              size="sm"
+              value={historyFilterAopId}
+              onChange={(e, val) => {
+                const nextVal = val ?? "all";
+                setHistoryFilterAopId(nextVal);
+                onFetchSessionHistory &&
+                  onFetchSessionHistory({
+                    year,
+                    ...(nextVal !== "all"
+                      ? { aop_application_id: nextVal }
+                      : {}),
+                  });
+              }}
+              sx={{ minWidth: 220 }}
+            >
+              <Option value="all">All Offices</Option>
+              {areas.map((a) => (
+                <Option key={a.aop_application_id} value={a.aop_application_id}>
+                  {a.area_code} — {a.area_name}
+                </Option>
+              ))}
+            </Select>
+          </Stack>
+
+          <Divider sx={{ my: 1 }} />
+
+          <Box sx={{ flex: 1, overflowY: "auto" }}>
+            {isLoadingSessionHistory ? (
+              <Stack alignItems="center" justifyContent="center" py={6}>
+                <CircularProgress size="md" />
+                <Typography level="body-sm" mt={1.5} textColor="neutral.500">
+                  Loading scheduling history...
+                </Typography>
+              </Stack>
+            ) : sessionHistory.length === 0 ? (
+              <Typography
+                level="body-sm"
+                textColor="neutral.500"
+                textAlign="center"
+                py={5}
+              >
+                No scheduling or session history records found for this
+                selection.
+              </Typography>
+            ) : (
+              <Table
+                size="sm"
+                stickyHeader
+                sx={{
+                  "& th": {
+                    backgroundColor: "#f8fafc",
+                    fontWeight: 600,
+                    fontSize: "12px",
+                  },
+                  "& td": { fontSize: "12px", verticalAlign: "top", py: 1 },
+                }}
+              >
+                <thead>
+                  <tr>
+                    <th>Office</th>
+                    <th>Action</th>
+                    <th>Schedule Change</th>
+                    <th>Remarks & Actor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessionHistory.map((h) => {
+                    const actionColorMap = {
+                      scheduled: "primary",
+                      rescheduled: "warning",
+                      reopened: "warning",
+                      cancelled: "danger",
+                      confirmed_bo: "success",
+                      confirmed_end_user: "success",
+                      approved_to_mcc: "success",
+                      returned: "danger",
+                    };
+                    const prevRange = h.previous_scheduled_date
+                      ? `${h.previous_scheduled_date} (${h.previous_start_time || "--"}-${h.previous_end_time || "--"})`
+                      : null;
+                    const newRange = h.new_scheduled_date
+                      ? `${h.new_scheduled_date} (${h.new_start_time || "--"}-${h.new_end_time || "--"})`
+                      : null;
+                    return (
+                      <tr key={h.id}>
+                        <td>
+                          <Typography level="title-sm" fontWeight={600}>
+                            {h.area_code}
+                          </Typography>
+                          <Typography level="body-xs" textColor="neutral.500">
+                            {h.area_name}
+                          </Typography>
+                        </td>
+                        <td>
+                          <Chip
+                            size="sm"
+                            variant="soft"
+                            color={actionColorMap[h.action] || "neutral"}
+                            sx={{ textTransform: "capitalize", fontWeight: 600 }}
+                          >
+                            {String(h.action || "").replace(/_/g, " ")}
+                          </Chip>
+                          <Typography level="body-xs" textColor="neutral.500" mt={0.5}>
+                            {h.created_at
+                              ? moment(h.created_at).format("MMM D, YYYY h:mm A")
+                              : ""}
+                          </Typography>
+                        </td>
+                        <td>
+                          {prevRange && (
+                            <Typography
+                              level="body-xs"
+                              textColor="neutral.500"
+                              sx={{ textDecoration: "line-through" }}
+                            >
+                              From: {prevRange}
+                              {h.previous_venue ? ` @ ${h.previous_venue}` : ""}
+                            </Typography>
+                          )}
+                          {newRange && (
+                            <Typography level="body-xs" fontWeight={600}>
+                              {prevRange ? "To: " : ""}
+                              {newRange}
+                              {h.new_venue ? ` @ ${h.new_venue}` : ""}
+                            </Typography>
+                          )}
+                        </td>
+                        <td>
+                          <Typography level="body-xs">
+                            {h.remarks || "—"}
+                          </Typography>
+                          <Typography level="body-xs" textColor="neutral.500" mt={0.25}>
+                            By: {h.changed_by?.name || "System"}
+                          </Typography>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            )}
+          </Box>
         </ModalDialog>
       </Modal>
 

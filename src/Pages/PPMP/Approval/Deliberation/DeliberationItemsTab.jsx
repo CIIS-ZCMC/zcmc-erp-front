@@ -36,6 +36,7 @@ import {
   CloseFullscreen as CloseFullscreenIcon,
   History as HistoryIcon,
   HowToReg as HowToRegIcon,
+  KeyboardReturn as ReturnIcon,
   Lock as LockIcon,
   OpenInFull as OpenInFullIcon,
   Restore as RestoreIcon,
@@ -44,6 +45,7 @@ import {
   UnfoldMore as UnfoldMoreIcon,
   VerifiedUser as VerifiedUserIcon,
 } from "@mui/icons-material";
+import DeliberationAopTab from "./DeliberationAopTab";
 import PageTitle from "@Components/Common/PageTitle";
 import { formatCompactPeso } from "@Utils/FormatPeso";
 
@@ -248,7 +250,19 @@ function DeliberationItemsTab({
   onFetchRepresentatives,
   onConfirmMcc,
   onConfirmEndUser,
+  onReturnApplication,
+  areaAop = null,
+  isLoadingAreaAop = false,
+  onFetchAreaAop,
+  onUpdateAopObjective,
+  onUpdateAopActivity,
+  onStoreAopResource,
+  onUpdateAopResource,
+  onDestroyAopResource,
 }) {
+  // Active Session Sub-Tab: "ppmp" | "aop"
+  const [sessionSubTab, setSessionSubTab] = useState("ppmp");
+
   // Filter & Sorting States
   const [searchQuery, setSearchQuery] = useState("");
   const [editStatusFilter, setEditStatusFilter] = useState("all"); // 'all' | 'edited' | 'unedited' | 'removed'
@@ -292,6 +306,11 @@ function DeliberationItemsTab({
   const [repModalOpen, setRepModalOpen] = useState(false);
   const [selectedRepUserId, setSelectedRepUserId] = useState(null);
   const [repPin, setRepPin] = useState("");
+
+  // Return for Revision Modal State
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [returnRemarks, setReturnRemarks] = useState("");
+  const [returnPin, setReturnPin] = useState("");
 
   const canEdit = Boolean(userCapabilities?.can_edit_items);
 
@@ -349,6 +368,19 @@ function DeliberationItemsTab({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isInspectorExpanded]);
+
+  // Reset to PPMP sub-tab if clearing selected office; load AOP when switching to AOP view
+  useEffect(() => {
+    if (!selectedAopId && sessionSubTab !== "ppmp") {
+      setSessionSubTab("ppmp");
+    }
+  }, [selectedAopId, sessionSubTab]);
+
+  useEffect(() => {
+    if (sessionSubTab === "aop" && selectedAopId && onFetchAreaAop) {
+      onFetchAreaAop(selectedAopId);
+    }
+  }, [sessionSubTab, selectedAopId]);
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -713,6 +745,23 @@ function DeliberationItemsTab({
     );
   };
 
+  const handleSubmitReturnApplication = () => {
+    if (!selectedAopId || !onReturnApplication) return;
+    if (returnRemarks.trim().length < 3 || !returnPin.trim()) return;
+    onReturnApplication(
+      selectedAopId,
+      {
+        remarks: returnRemarks.trim(),
+        authorization_pin: returnPin.trim(),
+      },
+      () => {
+        setReturnModalOpen(false);
+        setReturnRemarks("");
+        setReturnPin("");
+      },
+    );
+  };
+
   const isPrevDisabled =
     selectedIndex <= 0 && Number(itemsPagination?.current_page || 1) <= 1;
   const isNextDisabled =
@@ -854,6 +903,29 @@ function DeliberationItemsTab({
       >
         {selectedAreaObj && (
           <Fragment>
+            {selectedAreaObj.approval_stage_label && (
+              <Chip
+                size="sm"
+                variant="soft"
+                color={
+                  selectedAreaObj.approval_stage === "approved"
+                    ? "success"
+                    : selectedAreaObj.approval_stage === "forwarded_to_mcc"
+                      ? "primary"
+                      : "warning"
+                }
+                sx={{
+                  height: "38px",
+                  px: 1.5,
+                  borderRadius: "8px",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {selectedAreaObj.approval_stage_label}
+              </Chip>
+            )}
+
             {(selectedAreaObj.session?.budget_officer_confirmed ??
               selectedAreaObj.session?.mcc_confirmed) ? (
               <Chip
@@ -900,6 +972,34 @@ function DeliberationItemsTab({
               </Button>
             )}
 
+            {selectedAreaObj.can_return_application && (
+              <Button
+                size="sm"
+                variant="outlined"
+                color="danger"
+                disabled={
+                  !(
+                    userCapabilities?.can_confirm_budget_officer ??
+                    userCapabilities?.can_confirm_mcc
+                  )
+                }
+                startDecorator={<ReturnIcon fontSize="small" />}
+                onClick={() => setReturnModalOpen(true)}
+                sx={{
+                  height: "38px",
+                  px: 1.5,
+                  borderRadius: "8px",
+                  backgroundColor: "white",
+                  fontFamily: '"Poppins", sans-serif',
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Return for Revision
+              </Button>
+            )}
+
             {selectedAreaObj.session?.end_user_confirmed ? (
               <Tooltip
                 title={`End User Confirmed (${selectedAreaObj.session.end_user_confirmed_by})`}
@@ -942,10 +1042,55 @@ function DeliberationItemsTab({
                 Confirm End User
               </Button>
             )}
+
+            {/* PPMP | AOP View Switcher */}
+            <Box
+              sx={{
+                display: "inline-flex",
+                border: "1px solid #0b3a57",
+                borderRadius: "8px",
+                overflow: "hidden",
+                height: "38px",
+                backgroundColor: "white",
+              }}
+            >
+              {[
+                { id: "ppmp", label: "PPMP" },
+                { id: "aop", label: "AOP" },
+              ].map((t, idx) => {
+                const isActive = sessionSubTab === t.id;
+                return (
+                  <Box
+                    key={t.id}
+                    component="button"
+                    type="button"
+                    onClick={() => setSessionSubTab(t.id)}
+                    sx={{
+                      px: 1.75,
+                      border: "none",
+                      borderLeft: idx > 0 ? "1px solid #0b3a57" : "none",
+                      backgroundColor: isActive ? "#0b3a57" : "white",
+                      color: isActive ? "white" : "#0b3a57",
+                      fontFamily: '"Poppins", sans-serif',
+                      fontSize: "13px",
+                      fontWeight: 600,
+                      cursor: isActive ? "default" : "pointer",
+                      whiteSpace: "nowrap",
+                      transition: "background-color 0.15s ease",
+                      "&:hover": {
+                        backgroundColor: isActive ? "#0b3a57" : "#eef6fb",
+                      },
+                    }}
+                  >
+                    {t.label}
+                  </Box>
+                );
+              })}
+            </Box>
           </Fragment>
         )}
 
-        {onToggleDisplayMode && (
+        {onToggleDisplayMode && sessionSubTab === "ppmp" && (
           <Box
             sx={{
               display: "inline-flex",
@@ -995,6 +1140,26 @@ function DeliberationItemsTab({
         )}
       </Stack>
 
+      {/* ===================================================================== */}
+      {/* 2. AOP VIEW OR PPMP SUMMARY + DELIBERATION CONTENT                     */}
+      {/* ===================================================================== */}
+      {sessionSubTab === "aop" && selectedAreaObj ? (
+        <DeliberationAopTab
+          areaAop={areaAop}
+          isLoadingAreaAop={isLoadingAreaAop}
+          isSubmitting={isSubmitting}
+          canEdit={canEdit}
+          onUpdateObjective={onUpdateAopObjective}
+          onUpdateActivity={onUpdateAopActivity}
+          onStoreResource={onStoreAopResource}
+          onUpdateResource={onUpdateAopResource}
+          onDestroyResource={onDestroyAopResource}
+          onAfterSyncToPpmp={() => {
+            onFetchItems && onFetchItems(buildFetchParams(currentPage));
+          }}
+        />
+      ) : (
+        <Fragment>
       {/* 2. 4-COLUMN BUDGET SUMMARY BAR */}
       <Sheet
         variant="outlined"
@@ -4271,6 +4436,8 @@ function DeliberationItemsTab({
           </Sheet>
         </Box>
       )}
+        </Fragment>
+      )}
 
       {/* PER-ITEM HISTORY MODAL (Replaces removed Tab 3) */}
       <Modal
@@ -4686,6 +4853,61 @@ function DeliberationItemsTab({
         </ModalDialog>
       </Modal>
 
+      {/* RETURN APPLICATION FOR REVISION MODAL */}
+      <Modal open={returnModalOpen} onClose={() => setReturnModalOpen(false)}>
+        <ModalDialog sx={{ maxWidth: 460, width: "100%", borderRadius: "12px" }}>
+          <ModalClose />
+          <Typography level="title-lg" fontWeight={700} color="danger" mb={0.5}>
+            Return AOP & PPMP for Revision
+          </Typography>
+          <Typography level="body-xs" textColor="neutral.600" mb={2}>
+            Returning <strong>{selectedAreaObj?.area_code}</strong> sends their
+            AOP & PPMP back to the End User. Upon resubmission, it must pass
+            Division Chief and Planning Unit review again before re-entering
+            deliberation.
+          </Typography>
+          <Stack spacing={1.5} mb={2}>
+            <FormControl required>
+              <FormLabel>Reason / Revision Remarks</FormLabel>
+              <Textarea
+                minRows={3}
+                placeholder="Describe required revisions for the office..."
+                value={returnRemarks}
+                onChange={(e) => setReturnRemarks(e.target.value)}
+              />
+            </FormControl>
+            <FormControl required>
+              <FormLabel>Budget Officer Authorization PIN (6 digits)</FormLabel>
+              <Input
+                type="password"
+                placeholder="Enter 6-digit PIN"
+                value={returnPin}
+                onChange={(e) => setReturnPin(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSubmitReturnApplication()}
+              />
+            </FormControl>
+          </Stack>
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            <Button
+              variant="outlined"
+              color="neutral"
+              onClick={() => setReturnModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="solid"
+              color="danger"
+              loading={isSubmitting}
+              disabled={returnRemarks.trim().length < 3 || !returnPin.trim()}
+              onClick={handleSubmitReturnApplication}
+            >
+              Confirm Return for Revision
+            </Button>
+          </Stack>
+        </ModalDialog>
+      </Modal>
+
       {/* BUDGET OFFICER CONFIRMATION PIN MODAL */}
       <Modal open={mccModalOpen} onClose={() => setMccModalOpen(false)}>
         <ModalDialog sx={{ maxWidth: 420, width: "100%", borderRadius: "12px" }}>
@@ -4695,8 +4917,9 @@ function DeliberationItemsTab({
           </Typography>
           <Typography level="body-xs" textColor="neutral.500" mb={2}>
             Confirming approved PPMP items for{" "}
-            <strong>{selectedAreaObj?.area_name}</strong>. Enter your 6-digit
-            authorization PIN to record the Budget Officer&apos;s sign-off.
+            <strong>{selectedAreaObj?.area_name}</strong> and forwarding AOP-PPMP
+            to MCC. Enter your 6-digit authorization PIN to record the Budget
+            Officer&apos;s sign-off.
           </Typography>
           <FormControl sx={{ mb: 2 }}>
             <FormLabel>Budget Officer Authorization PIN (6 digits)</FormLabel>
