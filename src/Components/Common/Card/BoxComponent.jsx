@@ -22,6 +22,7 @@ function BoxComponent({
     <Box
       sx={{
         maxWidth: "100%",
+        boxSizing: "border-box",
         height: height ?? "auto",
         maxHeight: maxHeight,
         overflowY: height || maxHeight ? "auto" : "visible",

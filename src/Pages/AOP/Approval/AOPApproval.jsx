@@ -246,15 +246,15 @@ const AOPApproval = () => {
               </Stack>
             </Stack>
             {/* LIST */}
-            <Grid
-              container
-              spacing={{ xs: 2, md: 2.2 }}
-              columns={{ sm: 4, md: 8, xl: 12 }}
+            <Box
               sx={{
                 flexGrow: 1,
                 minHeight: "40vh",
                 maxHeight: "60vh",
-                overflow: "auto",
+                overflowY: "auto",
+                overflowX: "hidden",
+                width: "100%",
+                boxSizing: "border-box",
               }}
             >
               {isFetchLoading ? (
@@ -263,11 +263,10 @@ const AOPApproval = () => {
                   alignItems={"center"}
                   justifyContent={"center"}
                   width="100%"
-                  // minHeight={contentMaxHeight}
+                  minHeight="40vh"
                 >
                   <ThreeDots
                     visible={true}
-                    // height={contentMinHeight}
                     width="80"
                     color="#003049"
                     radius="9"
@@ -287,20 +286,30 @@ const AOPApproval = () => {
                   <NoResultComponent />
                 </Box>
               ) : (
-                <>
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: {
+                      xs: "1fr",
+                      md: "repeat(2, minmax(0, 1fr))",
+                      xl: "repeat(3, minmax(0, 1fr))",
+                    },
+                    gap: 2.2,
+                    width: "100%",
+                    boxSizing: "border-box",
+                    alignItems: "stretch",
+                  }}
+                >
                   {AOPApplications?.map(
                     ({
                       id,
                       current_timeline,
                       fiscal_year,
                       area_code,
-                      // current_user,
                       ppmp_application,
                       aop_application_id,
                       ppmp_total,
                     }) => {
-                      // const { role } = current_user;
-                      // const { aop_application_id } = ppmp_application;
                       const {
                         date_approved,
                         date_returned,
@@ -311,7 +320,7 @@ const AOPApproval = () => {
                       } = current_timeline;
 
                       return (
-                        <Grid key={id} item={true} xs={4}>
+                        <Box key={id} sx={{ minWidth: 0, boxSizing: "border-box" }}>
                           <AOPCardComponent
                             year={fiscal_year}
                             date_approved={date_approved}
@@ -342,13 +351,13 @@ const AOPApproval = () => {
                               timelineLoadingId === aop_application_id
                             }
                           />
-                        </Grid>
+                        </Box>
                       );
                     },
                   )}
-                </>
+                </Box>
               )}
-            </Grid>
+            </Box>
           </Stack>
         </ContainerComponent>
       </Stack>

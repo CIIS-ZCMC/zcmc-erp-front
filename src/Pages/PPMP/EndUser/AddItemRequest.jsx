@@ -231,9 +231,13 @@ export default function AddItemRequest({ openReq, setOpenReq }) {
     setActivity(selected);
 
     setSelectedActivities((prev) => {
-      const exists = prev.some(
-        (item) => item.activity_code === selected.activity_code,
-      );
+      const selectedId = selected.activity_id ?? selected.id;
+      const exists = prev.some((item) => {
+        const itemId = item.activity_id ?? item.id;
+        return itemId != null && selectedId != null
+          ? String(itemId) === String(selectedId)
+          : item.activity_code === selected.activity_code;
+      });
 
       if (exists) {
         showSnack(500, "Activity already selected.");
@@ -244,15 +248,26 @@ export default function AddItemRequest({ openReq, setOpenReq }) {
     });
   };
 
-  const removeActivity = (activity_code) => {
+  const removeActivity = (activityIdentifier) => {
     setSelectedActivities((prev) =>
-      prev.filter((a) => a.activity_code !== activity_code),
+      prev.filter((a) => {
+        const aId = a.activity_id ?? a.id;
+        return aId != null
+          ? String(aId) !== String(activityIdentifier)
+          : a.activity_code !== activityIdentifier;
+      }),
     );
 
     // If the removed activity is currently selected in Autocomplete → clear it
-    setActivity((prev) =>
-      prev?.activity_code === activity_code ? null : prev,
-    );
+    setActivity((prev) => {
+      if (!prev) return null;
+      const prevId = prev.activity_id ?? prev.id;
+      const matches =
+        prevId != null
+          ? String(prevId) === String(activityIdentifier)
+          : prev.activity_code === activityIdentifier;
+      return matches ? null : prev;
+    });
   };
 
   const submit = async () => {
@@ -278,7 +293,7 @@ export default function AddItemRequest({ openReq, setOpenReq }) {
         name: itemReq.item_name || "",
         item_classification_id: itemReq.classification?.id ?? null,
         item_category_id: itemReq.category?.id ?? null,
-        activity_id: selectedActivities.map((a) => a.activity_id),
+        activity_id: selectedActivities.map((a) => a.activity_id ?? a.id),
         item_unit_id: itemReq.unit?.id ?? null,
         variant: itemReq?.variant?.id ?? null, // not required
         estimated_budget: itemReq?.estimated_budget ?? 0,
@@ -472,27 +487,33 @@ export default function AddItemRequest({ openReq, setOpenReq }) {
                       spacing={1}
                     >
                       {selectedActivities.map((act) => (
-                        <>
-                          <Stack alignItems={"flex-start"} spacing={1}>
-                            <Chip
-                              color="primary"
-                              size="sm"
-                              endDecorator={
-                                <ChipDelete
-                                  onDelete={() =>
-                                    removeActivity(act.activity_code)
-                                  }
-                                />
-                              }
-                            >
-                              {act.activity_code}
-                            </Chip>
+                        <Stack
+                          key={act.activity_id ?? act.id ?? act.activity_code}
+                          alignItems={"flex-start"}
+                          spacing={1}
+                        >
+                          <Chip
+                            color="primary"
+                            size="sm"
+                            endDecorator={
+                              <ChipDelete
+                                onDelete={() =>
+                                  removeActivity(
+                                    act.activity_id ??
+                                      act.id ??
+                                      act.activity_code,
+                                  )
+                                }
+                              />
+                            }
+                          >
+                            {act.activity_code}
+                          </Chip>
 
-                            <Typography sx={{ fontSize: 14 }}>
-                              {act.activity_name}
-                            </Typography>
-                          </Stack>
-                        </>
+                          <Typography sx={{ fontSize: 14 }}>
+                            {act.activity_name}
+                          </Typography>
+                        </Stack>
                       ))}
                     </Stack>
                   )}

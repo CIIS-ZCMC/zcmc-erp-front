@@ -30,8 +30,27 @@ export default function ProcurementSchedule({
   onChange,
   handleEditToggle,
   row,
+  targetQuantity,
 }) {
   const schedule = value || defaultSchedule;
+
+  const totalPlotted = React.useMemo(
+    () =>
+      months.reduce((sum, m) => sum + (Number(schedule[m.key]) || 0), 0),
+    [schedule],
+  );
+
+  const resolvedTarget =
+    targetQuantity !== undefined && targetQuantity !== null
+      ? Number(targetQuantity) || 0
+      : Number(row?.quantity) || 0;
+
+  const totalColor =
+    resolvedTarget > 0 && totalPlotted > resolvedTarget
+      ? red[700]
+      : resolvedTarget > 0 && totalPlotted === resolvedTarget
+        ? green[700]
+        : grey[900];
 
   const handleMonthChange = (key, raw) => {
     const numeric = raw.replace(/\D/g, "");
@@ -148,6 +167,25 @@ export default function ProcurementSchedule({
           })}
         </Box>
       </Sheet>
+
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        mt={1.5}
+      >
+        <Typography level="body-xs" sx={{ color: grey[600] }}>
+          {resolvedTarget > 0
+            ? `Item Quantity: ${resolvedTarget.toLocaleString()}`
+            : ""}
+        </Typography>
+        <Typography level="body-sm" sx={{ color: grey[700] }}>
+          Current Total:{" "}
+          <Box component="span" sx={{ fontWeight: 700, color: totalColor }}>
+            {totalPlotted.toLocaleString()}
+          </Box>
+        </Typography>
+      </Stack>
     </>
   );
 }

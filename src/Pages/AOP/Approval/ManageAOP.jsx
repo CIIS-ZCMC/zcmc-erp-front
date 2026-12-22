@@ -82,12 +82,17 @@ import { useAopApplication } from "@Store/ObjectivesStore";
 import { nextYear } from "../../../Utils/Functions";
 
 import useAOPStore from "../../../Store/AOPStore";
+import { useAuth } from "../../../Store/AuthStore";
+import { isBudgetOfficerUser } from "../../../Utils/BudgetOfficerCheck";
 
 export default function ManageAOP() {
   const isLoading = useLoadingState();
+  const { user } = useAuth();
   const apiPermissions = useAOPPermissions();
 
   const isPlanningOfficer = apiPermissions?.is_planning;
+  const isBudgetOfficer =
+    Boolean(apiPermissions?.is_budget_officer) || isBudgetOfficerUser(user);
   const isMCCOfficer = apiPermissions?.is_mcc;
 
   const { getAOPApprovalTimeline } = useApprovalActions();
@@ -646,11 +651,14 @@ export default function ManageAOP() {
         >
           <Stack spacing={0.3}>
             <Typography level="title-sm" fontWeight={700}>
-              Ready to make a decision?
+              {isBudgetOfficer
+                ? "Budget Officer approval is handled in Deliberation"
+                : "Ready to make a decision?"}
             </Typography>
             <Typography level="body-xs" textColor="neutral.500">
-              Ensure you've reviewed all objectives, activities, resources, and
-              feedback before proceeding.
+              {isBudgetOfficer
+                ? "Approvals, returns, and PPMP/AOP adjustments for Budget Officers take place in the Budget Deliberation module."
+                : "Ensure you've reviewed all objectives, activities, resources, and feedback before proceeding."}
             </Typography>
           </Stack>
 

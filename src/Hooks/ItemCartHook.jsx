@@ -51,8 +51,10 @@ const useCartStore = (userId, isPPMP = false) => {
               item.id === itemId
                 ? {
                     ...item,
-                    activities: item.activities?.some(
-                      (a) => a.id === activity.id,
+                    activities: item.activities?.some((a) =>
+                      a.id != null && activity.id != null
+                        ? String(a.id) === String(activity.id)
+                        : a.name === activity.name,
                     )
                       ? item.activities
                       : [
@@ -64,14 +66,16 @@ const useCartStore = (userId, isPPMP = false) => {
             ),
           }),
 
-        removeActivityFromItem: (itemId, activityId) =>
+        removeActivityFromItem: (itemId, activityId, activityName) =>
           set({
             cart: get().cart.map((item) =>
               item.id === itemId
                 ? {
                     ...item,
-                    activities: (item.activities || []).filter(
-                      (a) => a.id !== activityId,
+                    activities: (item.activities || []).filter((a) =>
+                      activityId != null
+                        ? String(a.id) !== String(activityId)
+                        : a.name !== activityName,
                     ),
                   }
                 : item,
